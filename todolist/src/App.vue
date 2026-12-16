@@ -1,13 +1,21 @@
 <script setup>
+import { computed, ref } from 'vue'
+import TodoForm from './components/TodoForm.vue'
 import TodoProgress from './components/TodoProgress.vue'
 import TodoSection from './components/TodoSection.vue'
 import TodoSidebar from './components/TodoSidebar.vue'
 
-const sections = [
+const categoryColors = { 生活: 'sage', 工作: 'peach', 学习: 'lavender' }
+const categories = Object.keys(categoryColors)
+const storageKey = 'todolist.addedTasks'
+const addedTasks = ref(loadAddedTasks())
+
+const sections = computed(() => [
   {
     id: 'pending',
     title: '待完成',
     tasks: [
+      ...addedTasks.value,
       { id: 1, title: '整理本周的项目资料', category: '工作', color: 'peach', time: '10:30' },
       { id: 2, title: '复习 Vue 组件基础', category: '学习', color: 'lavender', time: '14:00' },
       { id: 3, title: '给书桌上的绿植浇水', category: '生活', color: 'sage', time: '18:30' },
@@ -21,10 +29,39 @@ const sections = [
       { id: 5, title: '列出今天的三件要事', category: '生活', color: 'sage', time: '08:30' },
     ],
   },
-]
+])
 
-const completedTasks = sections.find((section) => section.id === 'completed')?.tasks.length ?? 0
-const totalTasks = sections.reduce((total, section) => total + section.tasks.length, 0)
+const completedTasks = computed(() => sections.value.find((section) => section.id === 'completed').tasks.length)
+const totalTasks = computed(() => sections.value.reduce((total, section) => total + section.tasks.length, 0))
+
+function loadAddedTasks() {
+  try {
+    const savedTasks = JSON.parse(window.localStorage.getItem(storageKey))
+    if (!Array.isArray(savedTasks)) return []
+
+    return savedTasks.filter((task) => task && typeof task.id === 'string' && typeof task.title === 'string')
+  } catch {
+    return []
+  }
+}
+
+function addTask({ title, category, time }) {
+  const task = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    title,
+    category,
+    color: categoryColors[category],
+    time,
+  }
+  const tasksById = new Map([...loadAddedTasks(), ...addedTasks.value].map((task) => [task.id, task]))
+  addedTasks.value = [task, ...Array.from(tasksById.values())]
+
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(addedTasks.value))
+  } catch {
+    // Keep the task available for this session if local storage is unavailable.
+  }
+}
 </script>
 
 <template>
@@ -39,6 +76,8 @@ const totalTasks = sections.reduce((total, section) => total + section.tasks.len
         </header>
 
         <TodoProgress :completed-tasks="completedTasks" :total-tasks="totalTasks" />
+
+        <TodoForm :categories="categories" @add="addTask" />
 
         <TodoSection v-for="section in sections" :key="section.id" :section="section" />
       </div>

@@ -10,7 +10,7 @@ defineProps({
     <span class="task-status" aria-hidden="true"></span>
     <span class="task-title">{{ task.title }}</span>
     <span class="tag" :class="`tag-${task.color}`">{{ task.category }}</span>
-    <time class="task-time" :datetime="task.time">{{ task.time }}</time>
+    <time v-if="task.time" class="task-time" :datetime="task.time">{{ task.time }}</time>
   </li>
 </template>
 
