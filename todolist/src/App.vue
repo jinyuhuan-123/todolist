@@ -74,6 +74,14 @@ function addTask({ title, category, time }) {
 function removeTask(id) {
   updateTasks((currentTasks) => currentTasks.filter((task) => task.id !== id))
 }
+
+function editTask({ id, title, category, time }) {
+  updateTasks((currentTasks) => currentTasks.map((task) => {
+    if (task.id !== id) return task
+
+    return { ...task, title, category, color: categoryColors[category], time }
+  }))
+}
 </script>
 
 <template>
@@ -89,12 +97,14 @@ function removeTask(id) {
 
         <TodoProgress :completed-tasks="completedTasks.length" :total-tasks="tasks.length" />
 
-        <TodoForm :categories="categories" @add="addTask" />
+        <TodoForm :categories="categories" @save="addTask" />
 
         <TodoSection
           v-for="section in sections"
           :key="section.id"
           :section="section"
+          :categories="categories"
+          @edit="editTask"
           @remove="removeTask"
         />
       </div>

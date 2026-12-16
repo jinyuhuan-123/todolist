@@ -4,9 +4,10 @@ import TodoItem from './TodoItem.vue'
 
 const props = defineProps({
   section: { type: Object, required: true },
+  categories: { type: Array, required: true },
 })
 
-const emit = defineEmits(['remove'])
+const emit = defineEmits(['edit', 'remove'])
 const heading = useTemplateRef('heading')
 const list = useTemplateRef('list')
 
@@ -35,7 +36,9 @@ async function removeTask(id) {
         v-for="task in section.tasks"
         :key="task.id"
         :task="task"
+        :categories="categories"
         :completed="section.id === 'completed'"
+        @edit="emit('edit', $event)"
         @remove="removeTask"
       />
     </ul>

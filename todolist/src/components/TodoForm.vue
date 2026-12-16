@@ -1,16 +1,22 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref, useId } from 'vue'
 
 const props = defineProps({
   categories: { type: Array, required: true },
+  task: { type: Object, default: null },
 })
 
-const emit = defineEmits(['add'])
+const emit = defineEmits(['save', 'cancel'])
 const titleInput = ref(null)
-const title = ref('')
-const category = ref(props.categories[0])
-const time = ref('')
+const title = ref(props.task?.title ?? '')
+const category = ref(props.task?.category ?? props.categories[0])
+const time = ref(props.task?.time ?? '')
 const titleError = ref(false)
+const titleErrorId = useId()
+
+onMounted(() => {
+  if (props.task) titleInput.value?.focus()
+})
 
 function submitTask(event) {
   const trimmedTitle = title.value.trim()
@@ -22,7 +28,9 @@ function submitTask(event) {
 
   if (!event.currentTarget.reportValidity()) return
 
-  emit('add', { title: trimmedTitle, category: category.value, time: time.value })
+  emit('save', { title: trimmedTitle, category: category.value, time: time.value })
+  if (props.task) return
+
   title.value = ''
   category.value = props.categories[0]
   time.value = ''
@@ -32,7 +40,13 @@ function submitTask(event) {
 </script>
 
 <template>
-  <form class="todo-form" aria-label="添加任务" novalidate @submit.prevent="submitTask">
+  <form
+    class="todo-form"
+    :class="{ 'is-editing': task }"
+    :aria-label="task ? '编辑任务' : '添加任务'"
+    novalidate
+    @submit.prevent="submitTask"
+  >
     <label class="field title-field">
       <span>任务名称</span>
       <input
@@ -42,7 +56,7 @@ function submitTask(event) {
         placeholder="输入待办事项"
         required
         :aria-invalid="titleError || undefined"
-        :aria-describedby="titleError ? 'task-title-error' : undefined"
+        :aria-describedby="titleError ? titleErrorId : undefined"
         @input="titleError = false"
       />
     </label>
@@ -59,9 +73,12 @@ function submitTask(event) {
       <input v-model="time" type="time" />
     </label>
 
-    <button type="submit">添加任务</button>
+    <div class="form-actions">
+      <button type="submit">{{ task ? '保存修改' : '添加任务' }}</button>
+      <button v-if="task" class="form-cancel" type="button" @click="emit('cancel')">取消</button>
+    </div>
 
-    <p v-if="titleError" id="task-title-error" class="form-error" role="alert">请输入任务名称。</p>
+    <p v-if="titleError" :id="titleErrorId" class="form-error" role="alert">请输入任务名称。</p>
   </form>
 </template>
 
@@ -75,6 +92,19 @@ function submitTask(event) {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fffefa;
+}
+
+.todo-form.is-editing {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) auto;
+}
+
+.is-editing .title-field {
+  grid-column: 1 / -1;
+}
+
+.form-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .field {
@@ -120,6 +150,17 @@ function submitTask(event) {
   background: #913827;
 }
 
+.todo-form .form-cancel {
+  border-color: var(--line);
+  background: #fffefa;
+  color: var(--muted);
+}
+
+.todo-form .form-cancel:hover {
+  background: #efede6;
+  color: var(--ink);
+}
+
 .todo-form :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -146,12 +187,22 @@ function submitTask(event) {
   }
 }
 
+@media (max-width: 480px) {
+  .todo-form.is-editing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .is-editing .form-actions {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 390px) {
   .todo-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .todo-form button {
+  .form-actions {
     grid-column: 1 / -1;
   }
 }

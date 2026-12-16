@@ -1,10 +1,27 @@
 <script setup>
-defineProps({
+import { nextTick, ref, useTemplateRef } from 'vue'
+import TodoForm from './TodoForm.vue'
+
+const props = defineProps({
   task: { type: Object, required: true },
+  categories: { type: Array, required: true },
   completed: Boolean,
 })
 
-const emit = defineEmits(['remove'])
+const emit = defineEmits(['edit', 'remove'])
+const editing = ref(false)
+const editButton = useTemplateRef('editButton')
+
+async function closeEditor() {
+  editing.value = false
+  await nextTick()
+  editButton.value?.focus()
+}
+
+function saveEdit(fields) {
+  emit('edit', { ...fields, id: props.task.id })
+  closeEditor()
+}
 </script>
 
 <template>
@@ -15,21 +32,42 @@ const emit = defineEmits(['remove'])
       <span class="tag" :class="`tag-${task.color}`">{{ task.category }}</span>
       <time v-if="task.time" class="task-time" :datetime="task.time">{{ task.time }}</time>
     </span>
-    <button
-      class="task-delete"
-      type="button"
-      :aria-label="`删除任务：${task.title}`"
-      @click="emit('remove', task.id)"
-    >
-      删除
-    </button>
+    <div class="task-actions">
+      <button
+        ref="editButton"
+        class="task-edit"
+        type="button"
+        :aria-label="`编辑任务：${task.title}`"
+        :aria-expanded="editing"
+        @click="editing = !editing"
+      >
+        编辑
+      </button>
+      <button
+        class="task-delete"
+        type="button"
+        :aria-label="`删除任务：${task.title}`"
+        @click="emit('remove', task.id)"
+      >
+        删除
+      </button>
+    </div>
+
+    <TodoForm
+      v-if="editing"
+      class="task-editor"
+      :categories="categories"
+      :task="task"
+      @save="saveEdit"
+      @cancel="closeEditor"
+    />
   </li>
 </template>
 
 <style scoped>
 .task {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 44px;
+  grid-template-columns: 20px minmax(0, 1fr) auto auto;
   min-height: 58px;
   align-items: center;
   gap: 13px;
@@ -90,26 +128,44 @@ const emit = defineEmits(['remove'])
   text-align: right;
 }
 
-.task-delete {
+.task-actions {
+  display: flex;
+}
+
+.task-actions button {
   min-width: 44px;
   min-height: 44px;
   padding: 4px;
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--accent);
+  color: var(--muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
+}
+
+.task-actions .task-delete {
+  color: var(--accent);
+}
+
+.task-edit:hover,
+.task-edit[aria-expanded='true'] {
+  background: #efede6;
+  color: var(--ink);
 }
 
 .task-delete:hover {
   background: #f8eee8;
 }
 
-.task-delete:focus-visible {
+.task-actions button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.task-editor {
+  grid-column: 1 / -1;
 }
 
 .is-completed .task-status {
@@ -136,7 +192,7 @@ const emit = defineEmits(['remove'])
 
 @media (max-width: 720px) {
   .task {
-    grid-template-columns: 19px minmax(0, 1fr) auto 44px;
+    grid-template-columns: 19px minmax(0, 1fr) auto auto;
     gap: 8px;
     padding-inline: 11px;
   }
@@ -149,7 +205,7 @@ const emit = defineEmits(['remove'])
 
 @media (max-width: 480px) {
   .task {
-    grid-template-columns: 19px minmax(0, 1fr) 44px;
+    grid-template-columns: 19px minmax(0, 1fr) auto;
     row-gap: 4px;
   }
 
@@ -159,7 +215,7 @@ const emit = defineEmits(['remove'])
     grid-row: 2;
   }
 
-  .task-delete {
+  .task-actions {
     grid-column: 3;
     grid-row: 1 / span 2;
   }
