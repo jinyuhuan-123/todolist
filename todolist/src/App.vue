@@ -7,41 +7,56 @@ import TodoSidebar from './components/TodoSidebar.vue'
 
 const categoryColors = { 生活: 'sage', 工作: 'peach', 学习: 'lavender' }
 const categories = Object.keys(categoryColors)
-const storageKey = 'todolist.addedTasks'
-const addedTasks = ref(loadAddedTasks())
+const storageKey = 'todolist.tasks'
+const legacyStorageKey = 'todolist.addedTasks'
+const exampleTasks = [
+  { id: 1, title: '整理本周的项目资料', category: '工作', color: 'peach', time: '10:30' },
+  { id: 2, title: '复习 Vue 组件基础', category: '学习', color: 'lavender', time: '14:00' },
+  { id: 3, title: '给书桌上的绿植浇水', category: '生活', color: 'sage', time: '18:30' },
+  { id: 4, title: '阅读 20 分钟', category: '学习', color: 'lavender', time: '09:20', completed: true },
+  { id: 5, title: '列出今天的三件要事', category: '生活', color: 'sage', time: '08:30', completed: true },
+]
+
+const tasks = ref(readStoredTasks(storageKey) ?? [
+  ...(readStoredTasks(legacyStorageKey) ?? []),
+  ...exampleTasks,
+])
+let hasUnsavedChanges = false
+
+const pendingTasks = computed(() => tasks.value.filter((task) => !task.completed))
+const completedTasks = computed(() => tasks.value.filter((task) => task.completed))
 
 const sections = computed(() => [
-  {
-    id: 'pending',
-    title: '待完成',
-    tasks: [
-      ...addedTasks.value,
-      { id: 1, title: '整理本周的项目资料', category: '工作', color: 'peach', time: '10:30' },
-      { id: 2, title: '复习 Vue 组件基础', category: '学习', color: 'lavender', time: '14:00' },
-      { id: 3, title: '给书桌上的绿植浇水', category: '生活', color: 'sage', time: '18:30' },
-    ],
-  },
-  {
-    id: 'completed',
-    title: '已完成',
-    tasks: [
-      { id: 4, title: '阅读 20 分钟', category: '学习', color: 'lavender', time: '09:20' },
-      { id: 5, title: '列出今天的三件要事', category: '生活', color: 'sage', time: '08:30' },
-    ],
-  },
+  { id: 'pending', title: '待完成', tasks: pendingTasks.value },
+  { id: 'completed', title: '已完成', tasks: completedTasks.value },
 ])
 
-const completedTasks = computed(() => sections.value.find((section) => section.id === 'completed').tasks.length)
-const totalTasks = computed(() => sections.value.reduce((total, section) => total + section.tasks.length, 0))
-
-function loadAddedTasks() {
+function readStoredTasks(key) {
   try {
-    const savedTasks = JSON.parse(window.localStorage.getItem(storageKey))
-    if (!Array.isArray(savedTasks)) return []
+    const savedTasks = JSON.parse(window.localStorage.getItem(key))
+    if (!Array.isArray(savedTasks)) return null
 
-    return savedTasks.filter((task) => task && typeof task.id === 'string' && typeof task.title === 'string')
+    return savedTasks.filter((task) => (
+      task &&
+      typeof task.title === 'string' &&
+      (typeof task.id === 'string' || typeof task.id === 'number')
+    ))
   } catch {
-    return []
+    return null
+  }
+}
+
+function updateTasks(update) {
+  const savedTasks = hasUnsavedChanges ? null : readStoredTasks(storageKey)
+  tasks.value = update(savedTasks ?? tasks.value)
+
+  hasUnsavedChanges = true
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(tasks.value))
+    hasUnsavedChanges = false
+    window.localStorage.removeItem(legacyStorageKey)
+  } catch {
+    // The visible list stays usable when browser storage is unavailable.
   }
 }
 
@@ -53,20 +68,17 @@ function addTask({ title, category, time }) {
     color: categoryColors[category],
     time,
   }
-  const tasksById = new Map([...loadAddedTasks(), ...addedTasks.value].map((task) => [task.id, task]))
-  addedTasks.value = [task, ...Array.from(tasksById.values())]
+  updateTasks((currentTasks) => [task, ...currentTasks])
+}
 
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(addedTasks.value))
-  } catch {
-    // Keep the task available for this session if local storage is unavailable.
-  }
+function removeTask(id) {
+  updateTasks((currentTasks) => currentTasks.filter((task) => task.id !== id))
 }
 </script>
 
 <template>
   <div class="planner" lang="zh-CN">
-    <TodoSidebar :sections="sections" :total-tasks="totalTasks" />
+    <TodoSidebar :sections="sections" :total-tasks="tasks.length" />
 
     <main id="today" class="main">
       <div class="content">
@@ -75,11 +87,16 @@ function addTask({ title, category, time }) {
           <h1>今日待办</h1>
         </header>
 
-        <TodoProgress :completed-tasks="completedTasks" :total-tasks="totalTasks" />
+        <TodoProgress :completed-tasks="completedTasks.length" :total-tasks="tasks.length" />
 
         <TodoForm :categories="categories" @add="addTask" />
 
-        <TodoSection v-for="section in sections" :key="section.id" :section="section" />
+        <TodoSection
+          v-for="section in sections"
+          :key="section.id"
+          :section="section"
+          @remove="removeTask"
+        />
       </div>
     </main>
   </div>

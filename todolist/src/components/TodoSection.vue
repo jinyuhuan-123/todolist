@@ -1,9 +1,24 @@
 <script setup>
+import { nextTick, useTemplateRef } from 'vue'
 import TodoItem from './TodoItem.vue'
 
-defineProps({
+const props = defineProps({
   section: { type: Object, required: true },
 })
+
+const emit = defineEmits(['remove'])
+const heading = useTemplateRef('heading')
+const list = useTemplateRef('list')
+
+async function removeTask(id) {
+  const index = props.section.tasks.findIndex((task) => task.id === id)
+  emit('remove', id)
+
+  await nextTick()
+  const buttons = list.value?.querySelectorAll('.task-delete')
+  const focusTarget = buttons?.[index] ?? buttons?.[index - 1] ?? heading.value
+  focusTarget?.focus()
+}
 </script>
 
 <template>
@@ -12,17 +27,19 @@ defineProps({
     class="task-section"
     :aria-labelledby="`${section.id}-title`"
   >
-    <h2 :id="`${section.id}-title`" class="section-title">
+    <h2 :id="`${section.id}-title`" ref="heading" class="section-title" tabindex="-1">
       {{ section.title }} <span>{{ section.tasks.length }}</span>
     </h2>
-    <ul class="task-list">
+    <ul v-if="section.tasks.length" ref="list" class="task-list">
       <TodoItem
         v-for="task in section.tasks"
         :key="task.id"
         :task="task"
         :completed="section.id === 'completed'"
+        @remove="removeTask"
       />
     </ul>
+    <p v-else class="empty-list">暂无{{ section.title }}的任务</p>
   </section>
 </template>
 
@@ -52,13 +69,21 @@ defineProps({
   text-align: center;
 }
 
-.task-list {
+.task-list,
+.empty-list {
   margin: 0;
-  padding: 0;
-  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
   background: #fffefa;
+}
+
+.task-list {
+  padding: 0;
   list-style: none;
+}
+
+.empty-list {
+  padding: 16px 18px;
+  color: var(--muted);
 }
 </style>
