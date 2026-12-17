@@ -10,7 +10,7 @@ const categories = Object.keys(categoryColors)
 const storageKey = 'todolist.tasks'
 const legacyStorageKey = 'todolist.addedTasks'
 const exampleTasks = [
-  { id: 1, title: '星期四', category: '工作', color: 'peach', time: '10:30' },
+  { id: 1, title: '星期二', category: '工作', color: 'peach', time: '10:30' },
   { id: 2, title: '复习 Vue 组件基础', category: '学习', color: 'lavender', time: '14:00' },
   { id: 3, title: '给书桌上的绿植浇水', category: '生活', color: 'sage', time: '18:30' },
   { id: 4, title: '阅读 20 分钟', category: '学习', color: 'lavender', time: '09:20', completed: true },
